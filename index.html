@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>বৃত্তাকার DNA-র 3D মডেল</title>
+<meta name="claude:search" content="রৈখিক ও বৃত্তাকার DNA-র তুলনা এবং মাইটোকন্ড্রিয়ার ভেতরের DNA-র ইন্টারঅ্যাক্টিভ 3D মডেল। টেনে ঘোরানো যায়, জুম করা যায়, দ্বিসূত্রক ও বেস জোড়া দেখা যায়।">
+<link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#eef3f6;--ink:#132a3a;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1c27;--ink:#e4eef4}}
+:root[data-theme="dark"]{--bg:#0e1c27;--ink:#e4eef4}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font-family:'Hind Siliguri',sans-serif;display:flex;flex-direction:column}
+header,footer{padding:10px 16px}
+h1{font-size:1.3rem;margin:0}
+p{margin:2px 0;font-size:.9rem}
+#view{flex:1;min-height:0;touch-action:none;cursor:grab;overflow:hidden}
+canvas{display:block}
+i{display:inline-block;width:11px;height:11px;border-radius:50%;margin:0 4px 0 10px}
+button{font:inherit;padding:6px 14px;border:1px solid var(--ink);border-radius:6px;background:none;color:var(--ink);margin-right:6px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+</style>
+</head>
+<body>
+<header><h1>রৈখিক ও বৃত্তাকার DNA</h1><p><button data-v="compare">পাশাপাশি তুলনা</button><button data-v="mito">মাইটোকন্ড্রিয়ার ভেতরে</button></p><p id="info"></p></header>
+<div id="view"></div>
+<footer>
+<p><i style="background:#e5533d"></i>A <i style="background:#2f7de1"></i>T <i style="background:#e9a91b"></i>G <i style="background:#2fa36b"></i>C <i style="background:#8a63c9"></i>সূত্র ১ <i style="background:#8c9aa6"></i>সূত্র ২</p>
+<button id="spin">ঘোরা থামান</button><button id="in">বড় করুন</button><button id="out">ছোট করুন</button>
+</footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const box=document.getElementById('view');
+const scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(40,1,.1,100);
+const R=new THREE.WebGLRenderer({antialias:true,alpha:true});
+R.setPixelRatio(Math.min(devicePixelRatio,2));box.appendChild(R.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff,0x445566,.9));
+const sun=new THREE.DirectionalLight(0xffffff,.5);sun.position.set(3,5,8);scene.add(sun);
+const r=.55,mat=c=>new THREE.MeshStandardMaterial({color:c,roughness:.5});
+const cols=[0xe5533d,0x2f7de1,0xe9a91b,0x2fa36b].map(mat),pair=[1,0,3,2];
+const cyl=new THREE.CylinderGeometry(.055,.055,1,6),ball=new THREE.SphereGeometry(.25,12,12),up=new THREE.Vector3(0,1,0);
+function dna(closed,turns,N){
+  const g=new THREE.Group();
+  const point=(t,ph)=>{const u=t*Math.PI*2,v=t*turns*Math.PI*2+ph,c=r*Math.cos(v),z=r*Math.sin(v);
+    return closed?new THREE.Vector3((3+c)*Math.cos(u),(3+c)*Math.sin(u),z):new THREE.Vector3((t-.5)*9,c,z)};
+  [[0,0x8a63c9],[2.4,0x8c9aa6]].forEach(([ph,col])=>{
+    const pts=[],n=480;for(let i=0;i<(closed?n:n+1);i++)pts.push(point(i/n,ph));
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts,closed),600,.11,8,closed),mat(col)));
+    if(!closed)[0,n].forEach(i=>{const e=new THREE.Mesh(ball,mat(col));e.position.copy(pts[i]);g.add(e)});
+  });
+  function half(a,b,m){const d=b.clone().sub(a),x=new THREE.Mesh(cyl,m);x.scale.y=d.length();
+    x.position.copy(a).addScaledVector(d,.5);x.quaternion.setFromUnitVectors(up,d.normalize());g.add(x)}
+  for(let i=0;i<N;i++){const t=(i+.5)/N,a=point(t,0),b=point(t,2.4),m=a.clone().lerp(b,.5),k=Math.floor(Math.random()*4);
+    half(a,m,cols[k]);half(m,b,cols[pair[k]])}
+  return g;
+}
+const compare=new THREE.Group(),mito=new THREE.Group();scene.add(compare,mito);
+const lin=dna(false,6,60),cir=dna(true,11,110);lin.position.y=3.6;cir.position.y=-1.8;cir.rotation.x=-.5;compare.add(lin,cir);
+function shell(sx,sy,sz,color,op){
+  const m=new THREE.Mesh(new THREE.SphereGeometry(1,40,28),new THREE.MeshStandardMaterial({color,transparent:true,opacity:op,depthWrite:false,side:THREE.DoubleSide}));
+  m.scale.set(sx,sy,sz);mito.add(m);return m;
+}
+shell(5,2.8,2.8,0xd9775f,.18);shell(4.6,2.45,2.45,0xe9a15b,.22);
+[-3,-1,1,3].forEach((x,i)=>{const h=2.3*Math.sqrt(1-(x/4.6)**2);
+  shell(.14,h*.65,h*.8,0xe07b39,.55).position.set(x,(i%2?-1:1)*h*.35,0)});
+const rings=[-2,0,2].map((x,i)=>{const d=dna(true,11,44);d.scale.setScalar(.22);d.position.set(x,i==1?.3:-.2,.2);d.rotation.set(i*.5,.4,0);mito.add(d);return d});
+let view='compare';
+const info={compare:'উপরে রৈখিক DNA: দুই প্রান্ত খোলা (গোল বল)। নিচে বৃত্তাকার DNA: কোনো প্রান্ত নেই।',
+mito:'মাইটোকন্ড্রিয়ার ম্যাট্রিক্সে (ভেতরের ঝিল্লির ভেতরে) বৃত্তাকার DNA-র একাধিক কপি থাকে। কমলা ভাঁজগুলো ক্রিস্টি। মানুষের mtDNA প্রায় ১৬,৫৬৯ বেস জোড়া, ৩৭টি জিন।'};
+function show(v){view=v;compare.visible=v=='compare';mito.visible=v=='mito';
+  document.getElementById('info').textContent=info[v];
+  document.querySelectorAll('[data-v]').forEach(e=>e.setAttribute('aria-pressed',e.dataset.v==v));fit()}
+let zoom=1,spin=!matchMedia('(prefers-reduced-motion: reduce)').matches,last=null;
+function fit(){
+  const w=box.clientWidth,h=box.clientHeight;R.setSize(w,h);cam.aspect=w/h;
+  const H=view=='compare'?5.8:3.4;cam.position.z=Math.max(H,5.4/cam.aspect)/.364/zoom;cam.updateProjectionMatrix();
+}
+new ResizeObserver(fit).observe(box);
+document.querySelectorAll('[data-v]').forEach(e=>e.onclick=()=>show(e.dataset.v));show('compare');
+box.onpointerdown=e=>{last=[e.clientX,e.clientY];box.setPointerCapture(e.pointerId)};
+box.onpointerup=box.onpointercancel=()=>last=null;
+box.onpointermove=e=>{if(!last)return;
+  const dx=(e.clientX-last[0])*.008,dy=(e.clientY-last[1])*.008;
+  if(view=='mito'){mito.rotation.y+=dx;mito.rotation.x+=dy}else{lin.rotation.x+=dy+dx;cir.rotation.y+=dx;cir.rotation.x+=dy}
+  last=[e.clientX,e.clientY]};
+const sb=document.getElementById('spin');
+const label=()=>sb.textContent=spin?'ঘোরা থামান':'ঘোরান';label();
+sb.onclick=()=>{spin=!spin;label()};
+document.getElementById('in').onclick=()=>{zoom=Math.min(3,zoom*1.25);fit()};
+document.getElementById('out').onclick=()=>{zoom=Math.max(.6,zoom/1.25);fit()};
+(function loop(){if(spin&&!last){lin.rotation.x+=.008;cir.rotation.z+=.003;mito.rotation.y=Math.sin(Date.now()*.0004)*.45;rings.forEach(d=>d.rotation.z+=.006)}R.render(scene,cam);requestAnimationFrame(loop)})();
+</script>
+</body>
+</html>
